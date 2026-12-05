@@ -18,7 +18,7 @@ create index if not exists tree_photos_approved_created_idx
 alter table public.tree_photos enable row level security;
 
 revoke all on public.tree_photos from anon, authenticated;
-grant select (id, image_url, caption, author, created_at) on public.tree_photos to anon, authenticated;
+grant select (id, image_url, caption, author, approved, created_at) on public.tree_photos to anon, authenticated;
 grant insert (image_url, caption, author) on public.tree_photos to anon, authenticated;
 
 drop policy if exists "Public read approved photos" on public.tree_photos;

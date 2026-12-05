@@ -7,9 +7,10 @@ export const MAX_DAILY_UPLOADS = 5;
 const BUCKET = 'tree-photos';
 const STORAGE_KEY = 'xmas_cloud_uploads';
 
+const isJwtKey = SUPABASE_ANON_KEY.startsWith('eyJ');
 const headers = (extra = {}) => ({
   apikey: SUPABASE_ANON_KEY,
-  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  ...(isJwtKey ? { Authorization: `Bearer ${SUPABASE_ANON_KEY}` } : {}),
   ...extra,
 });
 
@@ -75,7 +76,7 @@ async function compressImage(file, maxSide = 720, quality = 0.82) {
 
 export async function fetchCloudPhotos({ limit = 24, offset = 0 } = {}) {
   if (!isCloudEnabled) return { items: [], total: 0 };
-  const url = `${SUPABASE_URL}/rest/v1/tree_photos?select=id,image_url,caption,author,created_at&approved=eq.true&order=created_at.desc&limit=${limit}&offset=${offset}`;
+  const url = `${SUPABASE_URL}/rest/v1/tree_photos?select=id,image_url,caption,author,created_at&order=created_at.desc&limit=${limit}&offset=${offset}`;
   const res = await fetch(url, { headers: headers({ Prefer: 'count=exact' }) });
   if (!res.ok) throw new Error(`拉取共享照片失败 (${res.status})`);
 
