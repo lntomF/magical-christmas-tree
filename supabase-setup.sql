@@ -7,7 +7,7 @@ create table if not exists public.tree_photos (
   image_url text not null check (image_url like 'https://%' and char_length(image_url) <= 500),
   caption text not null default '' check (char_length(caption) <= 32),
   author text not null default '' check (char_length(author) <= 20),
-  approved boolean not null default true,
+  approved boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -50,10 +50,11 @@ create policy "Public upload tree-photos" on storage.objects
   with check (bucket_id = 'tree-photos');
 
 -- ---------------------------------------------------------------------------
--- 可选：如果你想开启“先审核再展示”（防止陌生人乱传图），在 SQL Editor 运行下面一行：
--- alter table public.tree_photos alter column approved set default false;
+-- 默认已开启“先审核再展示”（防止陌生人乱传图）：
+-- 新上传的照片 approved 默认为 false，你可以在 Supabase 控制台左侧
+-- Table Editor -> tree_photos 里勾选 approved 即可展示，或直接删除不合适的行。
 --
--- 之后新上传的照片 approved 默认为 false，你可以在 Table Editor -> tree_photos 里
--- 勾选 approved 即可展示，或直接删除不合适的行。
--- 想切回“上传即展示”时运行：
+-- 如需切换为“上传即直接展示”，在 SQL Editor 运行下面一行：
 -- alter table public.tree_photos alter column approved set default true;
+-- 想切回“先审核再展示”时运行：
+-- alter table public.tree_photos alter column approved set default false;

@@ -441,7 +441,7 @@ function syncCloudHint() {
   if (!isCloudEnabled) return;
   const left = getRemainingUploads();
   $('cloud-hint').textContent = left > 0
-    ? `今日还可上传 ${left} 张共享照片（自动压缩至 512 KB 内，所有访客可见）`
+    ? `今日还可上传 ${left} 张照片（自动压缩上传，审核通过后展示在共享圣诞树）`
     : '今日上传次数已达上限，明天再来挂新照片吧';
 }
 
