@@ -1,0 +1,21 @@
+{
+  "name": "magical-christmas-tree",
+  "version": "1.0.0",
+  "description": "Interactive 3D gesture-controlled particle Christmas tree with photo memories, aurora night sky, snowfall, fireworks, and music box",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/copy-mediapipe.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/copy-mediapipe.mjs",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.21",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

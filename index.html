@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Magical Gesture Christmas Tree</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <video id="video" playsinline muted hidden></video>
+
+    <div id="hud">
+      <header class="hero-title" id="hero-title">
+        <h1 id="greeting-title">Merry Christmas</h1>
+        <p id="greeting-sub">愿冬夜星光与温暖记忆常伴左右</p>
+      </header>
+
+      <div class="top-bar">
+        <button id="cam-status" class="chip loading" type="button" title="点击重试或开关摄像头"><i></i><b>正在初始化手势…</b></button>
+        <button id="theme-chip" class="chip theme" type="button" title="切换配色 (按键 1)"><span class="swatch"></span><b>经典红金</b></button>
+        <div class="quick-actions">
+          <button id="btn-form" class="icon-btn active" type="button" title="聚散切换 (Space)">🎄 <span>树形</span></button>
+          <button id="btn-focus" class="icon-btn" type="button" title="聚焦照片 (F)">🖼️ <span>照片</span></button>
+          <button id="btn-snow" class="icon-btn active" type="button" title="飘雪 (按键 2)">❄️ <span>飘雪</span></button>
+          <button id="btn-fireworks" class="icon-btn" type="button" title="烟花秀 (按键 3)">🎆 <span>烟花</span></button>
+          <button id="btn-music" class="icon-btn" type="button" title="音乐盒 / BGM (按键 M)">🎵 <span>音乐</span></button>
+          <button id="btn-customize" class="icon-btn accent" type="button" title="自定义祝福、照片与音乐">✨ <span>定制</span></button>
+        </div>
+      </div>
+
+      <aside class="guide" id="gesture-guide">
+        <div class="guide-row" data-g="FIST"><span class="ico">✊</span><span>握拳 · 聚成圣诞树</span></div>
+        <div class="guide-row" data-g="OPEN"><span class="ico">🖐️</span><span>张开手掌 · 星云散开 / 退出照片</span></div>
+        <div class="guide-row" data-g="PINCH"><span class="ico">👌</span><span>指尖捏合 · 聚焦照片</span></div>
+        <div class="guide-row" data-g="ONE"><span class="ico">☝️</span><span>食指 / 挥手 · 下一张照片</span></div>
+        <div class="guide-row" data-g="TWO"><span class="ico">✌️</span><span>剪刀手 · 切换配色</span></div>
+        <div class="guide-row" data-g="ILY"><span class="ico">🤟</span><span>我爱你手势 · 烟花秀开/关</span></div>
+        <div class="guide-row" data-g="GRAB"><span class="ico">↔️</span><span>手移左右 · 旋转视角</span></div>
+        <p class="keys">Space 聚散 · F/点击照片 聚焦切下一张 · 1/2/3 主题/雪/烟花 · M 音乐 · H 隐藏面板</p>
+      </aside>
+
+      <div id="focus-bar" class="focus-bar" hidden>
+        <button id="btn-prev-photo" class="focus-btn" type="button">← 上一张</button>
+        <span id="focus-caption" class="focus-caption">1 / 4</span>
+        <button id="btn-next-photo" class="focus-btn" type="button">下一张 →</button>
+        <button id="btn-exit-focus" class="focus-btn close" type="button">返回散开</button>
+      </div>
+
+      <div id="gesture-indicator" class="gesture-indicator"><span class="g-ico"></span><span class="g-name"></span></div>
+
+      <div id="cam-preview-card" class="cam-preview-card" hidden>
+        <div class="cam-preview-head"><span id="cam-live-label">手势骨架预览</span><button id="btn-hide-preview" class="cam-preview-close" type="button" title="隐藏预览">✕</button></div>
+        <canvas id="cam-preview" width="220" height="165"></canvas>
+      </div>
+
+      <div id="toast" class="toast"></div>
+    </div>
+
+    <aside id="drawer" class="drawer" aria-hidden="true">
+      <div class="drawer-header">
+        <h2>定制圣诞夜</h2>
+        <button id="btn-close-drawer" class="drawer-close" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="drawer-body">
+        <section class="drawer-section">
+          <h3>祝福文案</h3>
+          <label class="field"><span>主标题</span><input id="input-title" type="text" maxlength="32" value="Merry Christmas" /></label>
+          <label class="field"><span>副标题</span><input id="input-sub" type="text" maxlength="48" value="愿冬夜星光与温暖记忆常伴左右" /></label>
+        </section>
+        <section class="drawer-section">
+          <div class="section-row"><h3>记忆照片云</h3><button id="btn-reset-photos" class="mini-link" type="button">恢复默认</button></div>
+          <label class="upload-btn"><input id="photo-input" type="file" accept="image/*" multiple hidden /><span>+ 上传照片（支持多选，最多 24 张）</span></label>
+          <div id="photo-thumbs" class="photo-thumbs"></div>
+        </section>
+        <section class="drawer-section">
+          <div class="section-row"><h3>背景音乐</h3><button id="btn-music-box" class="mini-link" type="button">切换八音盒</button></div>
+          <div class="music-row"><button id="btn-drawer-music" class="pill-btn" type="button">▶ 播放音乐</button><span id="music-track-name" class="track-name">节日八音盒</span></div>
+          <label class="upload-btn secondary"><input id="music-input" type="file" accept="audio/*" hidden /><span>♪ 上传本地 BGM 音频</span></label>
+          <label class="field inline"><span>音量</span><input id="volume-slider" type="range" min="0" max="1" step="0.02" value="0.55" /></label>
+        </section>
+        <section class="drawer-section">
+          <h3>主题配色</h3>
+          <div id="theme-swatches" class="theme-swatches"></div>
+        </section>
+        <section class="drawer-section">
+          <h3>摄像头画中画</h3>
+          <label class="toggle-row"><input id="toggle-cam-preview" type="checkbox" /><span>在右下角显示镜像手势骨架预览</span></label>
+        </section>
+      </div>
+    </aside>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
