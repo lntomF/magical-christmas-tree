@@ -104,19 +104,21 @@ export class GestureController {
     this.onStatus = onStatus; this.onGesture = onGesture; this.onCandidate = onCandidate; this.onHand = onHand; this.onSwipe = onSwipe || null;
     this.smoother = new GestureSmoother();
     this.lastTs = 0; this.lastInferTs = 0; this.lastSwipeTs = 0; this.suppressStateUntil = 0;
-    this.swipeHistory = []; this.sessionId = 0; this.running = false; this.stream = null; this.recognizer = null;
+    this.swipeHistory = []; this.sessionId = 0; this.running = false; this.starting = false; this.stream = null; this.recognizer = null;
   }
 
+  get active() { return this.running || this.starting; }
   get stable() { return this.smoother.stable; }
   setShowPreview(v) { this.showPreview = Boolean(v); }
 
   async start() {
-    if (this.running) return;
+    if (this.running || this.starting) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       this.onStatus('error', this.isMobile ? '触控模式（需 HTTPS 开启摄像头）' : '当前环境不支持摄像头（可用鼠标与键盘操作）');
       return;
     }
     const sid = ++this.sessionId;
+    this.starting = true;
     try {
       this.onStatus('loading', '正在加载本地手势模型…');
       const base = new URL('./', document.baseURI).href;
@@ -162,11 +164,14 @@ export class GestureController {
           ? `未检测到摄像头（${hint}）`
           : `手势启动失败（${hint}）`;
       this.onStatus('error', msg);
+    } finally {
+      if (sid === this.sessionId) this.starting = false;
     }
   }
 
   stop() {
     this.sessionId++;
+    this.starting = false;
     this.running = false;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
@@ -174,7 +179,7 @@ export class GestureController {
     this.smoother.reset();
     this.swipeHistory.length = 0;
     this.onHand({ present: false, stable: 'NONE' });
-    this.onStatus('error', '摄像头已关闭（点击重连）');
+    this.onStatus('idle', this.isMobile ? '开启手势控制' : '开启摄像头手势');
   }
 
   drawPreview(lm, label) {

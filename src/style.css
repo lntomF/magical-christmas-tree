@@ -59,6 +59,7 @@ body.drawer-open .top-bar { opacity: 0; pointer-events: none; }
 }
 .chip:hover { border-color: rgba(245, 215, 145, 0.52); background: rgba(18, 28, 48, 0.74); }
 .chip i { width: 8px; height: 8px; border-radius: 50%; background: #f3c15b; box-shadow: 0 0 8px #f3c15b; }
+.chip.idle i { background: rgba(240, 201, 117, 0.72); box-shadow: 0 0 6px rgba(240, 201, 117, 0.45); }
 .chip.ok i { background: #4ce396; box-shadow: 0 0 10px #4ce396; }
 .chip.error i { background: #f08a6c; box-shadow: 0 0 8px #f08a6c; }
 .chip .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }

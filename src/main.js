@@ -230,7 +230,7 @@ function setCamStatus(state, text) {
   camStatusEl.querySelector('b').textContent = text;
   if (state === 'ok' && !previewDismissed) {
     gc.setShowPreview(true); $('cam-preview-card').hidden = false; $('toggle-cam-preview').checked = true;
-  } else if (state === 'error') {
+  } else if (state === 'error' || state === 'idle') {
     gc.setShowPreview(false); $('cam-preview-card').hidden = true; $('toggle-cam-preview').checked = false;
   }
 }
@@ -412,7 +412,7 @@ const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
   ['btn-reset-photos', 'click', () => { photos.resetDefaults(); renderThumbs(); updateFocusBar(); showToast('已恢复默认圣诞卡片'); }],
   ['btn-music-box', 'click', () => { music.useMusicBox(); syncMusicUI(); showToast('已切换回节日八音盒'); }],
   ['btn-hide-preview', 'click', () => { previewDismissed = true; gc.setShowPreview(false); $('cam-preview-card').hidden = true; $('toggle-cam-preview').checked = false; }],
-  ['cam-status', 'click', () => (gc.running ? gc.stop() : gc.start())],
+  ['cam-status', 'click', () => (gc.active ? gc.stop() : gc.start())],
 ].forEach(([id, ev, fn]) => on(id, ev, fn));
 
 on('input-title', 'input', (e) => { $('greeting-title').textContent = e.target.value || 'Merry Christmas'; });
@@ -582,8 +582,8 @@ THEMES.forEach((t, idx) => {
   swatchesWrap.appendChild(btn);
 });
 
-if (params.has('nocam')) setCamStatus('error', isMobile ? '触控模式（点击开启摄像头）' : '键盘/鼠标模式（点击开启摄像头）');
-else gc.start();
+if (params.get('cam') === '1') gc.start();
+else setCamStatus('idle', isMobile ? '开启手势控制' : '开启摄像头手势');
 
 applyTheme(Number(params.get('theme') || 0));
 if (params.get('snow') === '0') { snow.setEnabled(false); btnSnow.classList.remove('active'); }
