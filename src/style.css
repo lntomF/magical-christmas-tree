@@ -65,6 +65,11 @@ body.drawer-open .top-bar { opacity: 0; pointer-events: none; }
 .chip .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
 .chip[hidden], .cloud-toggle[hidden] { display: none; }
 .shuffle-chip { border-color: rgba(76, 227, 150, 0.42); color: #d8ffea; }
+.github-link {
+  position: fixed; top: 20px; left: 20px; z-index: 12;
+  text-decoration: none; gap: 7px; opacity: 0.88; transition: all 0.2s ease;
+}
+.github-link:hover { opacity: 1; color: #fff6dc; }
 .cloud-toggle { margin-top: 8px; }
 
 .quick-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 440px; margin-top: 2px; }
@@ -184,16 +189,27 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 .toggle-row { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--muted); cursor: pointer; }
 .tips-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .mobile-tips { display: none; }
+.drawer-footer {
+  margin-top: 4px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+.drawer-footer a {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--muted); font-size: 12px; text-decoration: none; transition: color 0.2s ease;
+}
+.drawer-footer a:hover { color: var(--gold); }
 
 @media (max-width: 768px) {
   .guide { display: none; }
   .mobile-tips { display: block; }
 
   .top-bar { top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; align-items: stretch; gap: 0; }
-  .status-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
-  #cam-status { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 104px); padding: 6px 10px; font-size: 11px; }
+  .status-row { flex-direction: row; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; }
+  #cam-status { flex: 0 1 auto; margin-right: auto; min-width: 0; max-width: calc(100% - 134px); padding: 6px 10px; font-size: 11px; }
   #cam-status b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #theme-chip { flex: 0 0 auto; padding: 6px 10px; font-size: 11px; white-space: nowrap; }
+  .github-link { position: static; flex: 0 0 auto; width: 30px; height: 30px; padding: 0; justify-content: center; opacity: 0.92; }
+  .github-link span { display: none; }
 
   .hero-title { top: calc(env(safe-area-inset-top) + 52px); width: 100%; padding: 0 16px; }
   .hero-title h1 { font-size: clamp(22px, 6.8vw, 34px); letter-spacing: 0.08em; }
