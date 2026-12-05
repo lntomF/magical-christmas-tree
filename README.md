@@ -109,6 +109,52 @@
 
 ## 快速开始
 
+### 🤖 AI 一键启动快捷指令（复制发给 AI 即可）
+
+不会敲命令也没关系，直接复制下方指令发给你常用的 AI 工具，即可自动完成拉取、装包与启动：
+
+#### 1. 通用 Agent 一键指令（Codex / Claude Code / WorkBuddy 通用）
+
+直接将下面这段话发送给 **WorkBuddy**、**Codex** 或 **Claude Code**（或其他具备终端执行权限的本地 AI Agent）：
+
+```text
+请帮我一键拉取并启动圣诞树项目：
+1. 检查本机是否已安装 Git 与 Node.js（18+），如未安装请先提示或协助安装；
+2. 在当前合适的工作目录下执行：git clone https://github.com/lntomF/magical-christmas-tree.git 并进入项目目录；
+3. 运行 npm install 安装依赖（如果网络较慢，可自动切换 npmmirror 国内镜像重试）；
+4. 启动开发服务器：npm run dev（确保监听 0.0.0.0:5173，兼容 localhost 与 127.0.0.1）；
+5. 启动成功后，在默认浏览器中帮我打开 http://127.0.0.1:5173/ 并告诉我可以开始体验手势控制、上传照片和自定义祝福了。
+```
+
+#### 2. Codex / Claude Code 命令行单行快捷启动
+
+如果你在终端里使用 **Codex CLI** 或 **Claude Code CLI**，直接复制下面任意一行回车即可：
+
+```powershell
+# Codex CLI 一键启动
+codex "克隆 https://github.com/lntomF/magical-christmas-tree.git，安装依赖并启动 npm run dev（0.0.0.0:5173），完成后用浏览器打开 http://127.0.0.1:5173/"
+
+# Claude Code CLI 一键启动
+claude "克隆 https://github.com/lntomF/magical-christmas-tree.git，运行 npm install 并启动 npm run dev，最后打开 http://127.0.0.1:5173/"
+```
+
+> **WorkBuddy 用户**：打开 WorkBuddy 对话框，直接粘贴第 1 节的「通用 Agent 一键指令」发送即可，WorkBuddy 会自动在本地执行克隆、装包并拉起网页。
+
+#### 3. 豆包 / DeepSeek 对话一键生成启动脚本提示词
+
+如果你使用的是 **豆包** 或 **DeepSeek** 网页/桌面端对话（无本地终端时），发送下面这段话让它直接为你生成“双击即跑”的一键启动脚本：
+
+```text
+我想在我的电脑上运行开源项目 https://github.com/lntomF/magical-christmas-tree.git （基于 Vite + Three.js + MediaPipe 的 3D 手势圣诞树）。
+请根据我的系统（Windows 11 / macOS）直接生成一个可直接保存双击运行的一键启动脚本（.bat / .ps1 或 .command）：
+1. 自动检测 Git 和 Node.js 环境，没有则给出官方下载指引；
+2. 自动克隆仓库（已存在则 git pull 更新）、执行 npm install（附带国内 npmmirror 镜像加速）；
+3. 后台启动 npm run dev 并自动用 Chrome/Edge 打开 http://127.0.0.1:5173/；
+4. 同时附上一份极简排错清单（如端口占用、Node 版本过低、浏览器摄像头权限开启方法）。
+```
+
+> 若你为 **豆包 / DeepSeek** 接入了本地终端插件或 Agent 模式，也可以直接使用第 1 节的「通用 Agent 一键指令」让它全自动执行。
+
 ### 环境准备
 
 - [Node.js](https://nodejs.org/) 18+（建议 20 LTS 或更高）
