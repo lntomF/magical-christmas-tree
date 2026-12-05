@@ -17,7 +17,7 @@ export function groundHeight(x, z) {
 const ridge = (noise, x, z, zn, zf, freq, h, sharp, base) =>
   smooth(zn, zf, -z) * (base + Math.pow(Math.max(0, 1 - Math.abs(fbm2D(noise, x * freq, z * freq, 4)) * 1.45), sharp) * h);
 
-export function createBackground(scene, { pixelRatio }) {
+export function createBackground(scene, { pixelRatio, isMobile = false }) {
   const uniforms = {
     uTime: { value: 0 },
     uHorizonColor: { value: HORIZON.clone() },
@@ -58,7 +58,7 @@ export function createBackground(scene, { pixelRatio }) {
 
   // 2. Twinkling stars
   const randS = mulberry32(4201);
-  const sN = 2600;
+  const sN = isMobile ? 1600 : 2600;
   const sPos = new Float32Array(sN * 3);
   const sCol = new Float32Array(sN * 3);
   const sSize = new Float32Array(sN);
@@ -271,8 +271,8 @@ function snowflakeAtlas() {
 }
 
 /** Zero-CPU pure-GPU toroidal snowfall. */
-export function createSnow({ pxScale }) {
-  const count = 2400;
+export function createSnow({ pxScale, isMobile = false }) {
+  const count = isMobile ? 1400 : 2400;
   const rand = mulberry32(7731);
   const pos = new Float32Array(count * 3);
   const vel = new Float32Array(count * 3);
@@ -350,8 +350,8 @@ export function createSnow({ pxScale }) {
 }
 
 /** Zero-CPU analytical-GPU fireworks with partial ring-buffer uploads. */
-export function createFireworks({ pxScale }) {
-  const MAX = 24000;
+export function createFireworks({ pxScale, isMobile = false }) {
+  const MAX = isMobile ? 12000 : 24000;
   const PALETTES = [
     ['#ffd66b', '#ff8b42', '#fff1c1'],
     ['#7de2ff', '#4e8dff', '#e5f7ff'],

@@ -12,12 +12,13 @@ import { createMusicController } from './music.js';
 import { GestureController, GESTURES } from './gesture.js';
 
 const params = new URLSearchParams(location.search);
+const isMobile = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) <= 768;
 const $ = (id) => document.getElementById(id);
 
 /* ---------------- Renderer, Half-Res Bloom & Environment ---------------- */
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+const pixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -28,12 +29,10 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 3000);
 const baseCam = new THREE.Vector3(0, 7.6, 25.5);
 const lookTarget = new THREE.Vector3(0, 7.0, 0);
-camera.position.copy(baseCam);
-camera.lookAt(lookTarget);
 
 const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
   type: THREE.HalfFloatType,
-  samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+  samples: !isMobile && renderer.capabilities.isWebGL2 ? 4 : 0,
 });
 const composer = new EffectComposer(renderer, rt);
 composer.setPixelRatio(pixelRatio);
@@ -43,10 +42,26 @@ composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
 const pxScale = { value: 1 };
+let camZoom = 1;
 const updatePxScale = () => {
   pxScale.value = (window.innerHeight * pixelRatio) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) * 0.5));
 };
-updatePxScale();
+function updateCameraLayout() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const aspect = w / Math.max(1, h);
+  const portrait = aspect < 0.85;
+  camera.fov = portrait ? 46 : 42;
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+  const halfTan = Math.tan(THREE.MathUtils.degToRad(camera.fov) * 0.5);
+  const fitZ = aspect < 1 ? 7.2 / (halfTan * Math.max(0.42, aspect)) : 25.5;
+  baseCam.set(0, portrait ? 7.3 : 7.6, Math.min(39, Math.max(25.5, fitZ)) * camZoom);
+  lookTarget.set(0, portrait ? 6.8 : 7.0, 0);
+  updatePxScale();
+}
+updateCameraLayout();
+camera.position.copy(baseCam);
+camera.lookAt(lookTarget);
 
 {
   const envScene = new THREE.Scene();
@@ -76,11 +91,11 @@ innerGlow.position.set(0, 6.2, 0);
 scene.add(moonLight, innerGlow);
 
 /* ---------------- Subsystems ---------------- */
-const background = createBackground(scene, { pixelRatio });
-const tree = createTree({ pxScale });
+const background = createBackground(scene, { pixelRatio, isMobile });
+const tree = createTree({ pxScale, isMobile });
 const photos = createPhotoCloud({ treeGroup: tree.group, camera });
-const snow = createSnow({ pxScale });
-const fireworks = createFireworks({ pxScale });
+const snow = createSnow({ pxScale, isMobile });
+const fireworks = createFireworks({ pxScale, isMobile });
 scene.add(tree.group, snow.points, fireworks.points);
 
 let mode = 'TREE';
@@ -137,6 +152,7 @@ function setMode(nextMode, photoIdx = null) {
   btnForm.classList.toggle('active', mode === 'TREE');
   btnForm.querySelector('span').textContent = mode === 'TREE' ? '树形' : '散开';
   btnFocus.classList.toggle('active', mode === 'FOCUS');
+  document.body.classList.toggle('mode-focus', mode === 'FOCUS');
   updateFocusBar();
 }
 
@@ -226,6 +242,7 @@ const handPos = { x: 0.5, present: false };
 const gc = new GestureController({
   video: $('video'),
   previewCanvas: $('cam-preview'),
+  isMobile,
   onStatus: setCamStatus,
   onGesture(label) {
     const g = GESTURES[label];
@@ -269,48 +286,95 @@ const gc = new GestureController({
   },
 });
 
-/* ---------------- Pointer, Keyboard & Drawer Wiring ---------------- */
+/* ---------------- Pointer, Multi-Touch, Keyboard & Drawer Wiring ---------------- */
+const pointers = new Map();
 let drag = null;
 let downPos = null;
-let activePointerId = null;
+let pinchStartDist = 0;
+let pinchStartZoom = 1;
+let wasPinching = false;
 const ndc = new THREE.Vector2();
 
+const pointerPairDist = () => {
+  const pts = Array.from(pointers.values());
+  return pts.length >= 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+};
+
 canvas.addEventListener('pointerdown', (e) => {
-  if (!e.isPrimary || e.button !== 0) return;
-  activePointerId = e.pointerId;
-  drag = { x: e.clientX, t: performance.now() };
-  downPos = { x: e.clientX, y: e.clientY };
-  canvas.setPointerCapture(e.pointerId);
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (!drag || e.pointerId !== activePointerId) return;
-  const now = performance.now();
-  const dx = (e.clientX - drag.x) / window.innerWidth;
-  spin.angle += dx * 4.2;
-  spin.vel = (dx * 4.2) / Math.max(0.001, (now - drag.t) / 1000);
-  drag = { x: e.clientX, t: now };
-});
-const clearDrag = () => { drag = null; downPos = null; activePointerId = null; };
-canvas.addEventListener('pointercancel', clearDrag);
-canvas.addEventListener('pointerup', (e) => {
-  if (e.pointerId !== activePointerId) return;
-  const moved = downPos ? Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) : 99;
-  clearDrag();
-  if (Math.abs(spin.vel) > 0.01) spin.dir = Math.sign(spin.vel);
-  spin.target = mode === 'FOCUS' ? 0 : spin.dir * SPIN;
-  if (moved < 6) {
-    ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-    const hitIdx = photos.pickPhoto(ndc, camera);
-    if (hitIdx >= 0) {
-      if (mode === 'FOCUS' && hitIdx === photos.focusedIndex) actions.focusOrNext();
-      else {
-        setMode('FOCUS', hitIdx);
-        const cur = photos.getItems()[photos.focusedIndex];
-        showToast(`照片 ${photos.focusedIndex + 1} / ${photos.count}${cur ? ` · ${cur.caption}` : ''}`);
-      }
-    } else if (mode === 'FOCUS') actions.exitFocus();
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  if (pointers.size === 1) {
+    drag = { x: e.clientX, t: performance.now() };
+    downPos = { x: e.clientX, y: e.clientY, type: e.pointerType };
+    wasPinching = false;
+  } else if (pointers.size === 2) {
+    drag = null;
+    wasPinching = true;
+    pinchStartDist = pointerPairDist();
+    pinchStartZoom = camZoom;
   }
 });
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2 && pinchStartDist > 0) {
+    const d = pointerPairDist();
+    camZoom = THREE.MathUtils.clamp(pinchStartZoom * (pinchStartDist / Math.max(10, d)), 0.75, 1.35);
+    updateCameraLayout();
+    return;
+  }
+  if (pointers.size === 1 && drag && !wasPinching && mode !== 'FOCUS') {
+    const now = performance.now();
+    const sens = window.innerWidth <= 768 ? 5.2 : 4.2;
+    const dx = (e.clientX - drag.x) / window.innerWidth;
+    spin.angle += dx * sens;
+    spin.vel = (dx * sens) / Math.max(0.001, (now - drag.t) / 1000);
+    drag = { x: e.clientX, t: now };
+  }
+});
+
+function releasePointer(e, isCancel) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchStartDist = 0;
+  if (pointers.size > 0) return;
+
+  if (!isCancel && !wasPinching && downPos) {
+    const dx = e.clientX - downPos.x;
+    const dy = e.clientY - downPos.y;
+    const moved = Math.hypot(dx, dy);
+    const tapLimit = downPos.type === 'touch' ? 12 : 6;
+
+    if (mode === 'FOCUS' && moved >= tapLimit) {
+      if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        if (dx < 0) actions.focusOrNext(); else actions.prevPhoto();
+      } else if (dy > 72 && Math.abs(dy) > Math.abs(dx) * 1.25) {
+        actions.exitFocus();
+      }
+    } else if (moved < tapLimit) {
+      ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      const hitIdx = photos.pickPhoto(ndc, camera);
+      if (hitIdx >= 0) {
+        if (mode === 'FOCUS' && hitIdx === photos.focusedIndex) actions.focusOrNext();
+        else {
+          setMode('FOCUS', hitIdx);
+          const cur = photos.getItems()[photos.focusedIndex];
+          showToast(`照片 ${photos.focusedIndex + 1} / ${photos.count}${cur ? ` · ${cur.caption}` : ''}`);
+        }
+      } else if (mode === 'FOCUS') actions.exitFocus();
+    } else {
+      if (Math.abs(spin.vel) > 0.01) spin.dir = Math.sign(spin.vel);
+      spin.target = mode === 'FOCUS' ? 0 : spin.dir * SPIN;
+    }
+  }
+  drag = null;
+  downPos = null;
+  wasPinching = false;
+}
+canvas.addEventListener('pointerup', (e) => releasePointer(e, false));
+canvas.addEventListener('pointercancel', (e) => releasePointer(e, true));
 
 window.addEventListener('keydown', (e) => {
   const tag = document.activeElement?.tagName;
@@ -341,6 +405,7 @@ const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
   ['btn-snow', 'click', actions.toggleSnow], ['btn-fireworks', 'click', actions.toggleFireworks],
   ['btn-music', 'click', actions.toggleMusic], ['theme-chip', 'click', actions.nextTheme],
   ['btn-customize', 'click', () => toggleDrawer(true)], ['btn-close-drawer', 'click', () => toggleDrawer(false)],
+  ['drawer-backdrop', 'click', () => toggleDrawer(false)],
   ['btn-prev-photo', 'click', actions.prevPhoto], ['btn-next-photo', 'click', actions.focusOrNext],
   ['btn-exit-focus', 'click', actions.exitFocus], ['btn-drawer-music', 'click', actions.toggleMusic],
   ['btn-reset-photos', 'click', () => { photos.resetDefaults(); renderThumbs(); updateFocusBar(); showToast('已恢复默认圣诞卡片'); }],
@@ -360,7 +425,10 @@ function renderThumbs() {
     btn.type = 'button'; btn.className = 'photo-thumb'; btn.title = item.caption;
     const img = document.createElement('img'); img.src = item.thumb; img.alt = item.caption;
     btn.appendChild(img);
-    btn.addEventListener('click', () => setMode('FOCUS', item.index));
+    btn.addEventListener('click', () => {
+      setMode('FOCUS', item.index);
+      if (window.innerWidth <= 768) toggleDrawer(false);
+    });
     wrap.appendChild(btn);
   }
 }
@@ -393,7 +461,7 @@ THEMES.forEach((t, idx) => {
   swatchesWrap.appendChild(btn);
 });
 
-if (params.has('nocam')) setCamStatus('error', '键盘/鼠标模式（点击开启摄像头）');
+if (params.has('nocam')) setCamStatus('error', isMobile ? '触控模式（点击开启摄像头）' : '键盘/鼠标模式（点击开启摄像头）');
 else gc.start();
 
 applyTheme(Number(params.get('theme') || 0));
@@ -401,16 +469,16 @@ if (params.get('snow') === '0') { snow.setEnabled(false); btnSnow.classList.remo
 tree.setFormImmediate(params.has('formed') ? 1 : 0);
 setMode('TREE');
 
-/* ---------------- Resize, Visibility, Context Resilience & Loop ---------------- */
-window.addEventListener('resize', () => {
+/* ---------------- Resize, Orientation, Visibility, Context Resilience & Loop ---------------- */
+function handleResize() {
   const w = window.innerWidth, h = window.innerHeight;
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
+  updateCameraLayout();
   renderer.setSize(w, h);
   composer.setSize(w, h);
   bloom.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
-  updatePxScale();
-});
+}
+window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
 
 const clock = new THREE.Clock();
 let time = Number(params.get('t') || 0);

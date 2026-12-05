@@ -40,7 +40,7 @@ export function createMusicController(onStateChange) {
       delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
       master.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   }
 
   function playBell(freq, dur, level) {
@@ -112,6 +112,7 @@ export function createMusicController(onStateChange) {
       if (customUrl) URL.revokeObjectURL(customUrl);
       customUrl = URL.createObjectURL(file);
       customAudio = new Audio(customUrl);
+      customAudio.playsInline = true;
       customAudio.loop = true;
       customAudio.volume = volume;
       mode = 'custom';

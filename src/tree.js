@@ -40,7 +40,7 @@ function makeCanvasTex(size, draw, repeatY = 1) {
   return tex;
 }
 
-export function createTree({ pxScale }) {
+export function createTree({ pxScale, isMobile = false }) {
   const rand = mulberry32(20251225);
   const group = new THREE.Group();
 
@@ -72,8 +72,9 @@ export function createTree({ pxScale }) {
     }));
   };
 
-  // 2. Pine foliage (38,000 GPU points)
-  const fN = 38000;
+  // 2. Pine foliage (GPU points, tuned for mobile)
+  const fN = isMobile ? 22000 : 38000;
+  const fSizeBoost = isMobile ? 1.16 : 1;
   const fTp = new Float32Array(fN * 3);
   const fSp = new Float32Array(fN * 3);
   const fCol = new Float32Array(fN * 3);
@@ -114,7 +115,7 @@ export function createTree({ pxScale }) {
     fSp[i * 3] = tmp.x; fSp[i * 3 + 1] = tmp.y; fSp[i * 3 + 2] = tmp.z;
     const sh = 0.8 + rand() * 0.45;
     fCol[i * 3] = col.r * sh; fCol[i * 3 + 1] = col.g * sh; fCol[i * 3 + 2] = col.b * sh;
-    fMeta[i * 2] = (0.14 + rand() * 0.19) * (1 - t * 0.22);
+    fMeta[i * 2] = (0.14 + rand() * 0.19) * (1 - t * 0.22) * fSizeBoost;
     fMeta[i * 2 + 1] = rand();
   }
   const foliage = mkCloud(
@@ -127,8 +128,8 @@ export function createTree({ pxScale }) {
   );
   foliage.geometry.setAttribute('aColor', new THREE.BufferAttribute(fCol, 3));
 
-  // 3. Fairy lights (1,600 additive points)
-  const lN = 1600, lTp = new Float32Array(lN * 3), lSp = new Float32Array(lN * 3), lMeta = new Float32Array(lN * 2);
+  // 3. Fairy lights (additive points)
+  const lN = isMobile ? 1000 : 1600, lTp = new Float32Array(lN * 3), lSp = new Float32Array(lN * 3), lMeta = new Float32Array(lN * 2);
   for (let i = 0; i < lN; i++) {
     const t = Math.pow(rand(), 1.15) * 0.96, r = envelope(t) * (0.86 + rand() * 0.15), a = t * Math.PI * 16 + rand() * 0.7;
     lTp[i * 3] = Math.cos(a) * r; lTp[i * 3 + 1] = THREE.MathUtils.lerp(TREE.bottom + 0.15, TREE.top - 0.25, t) + Math.sin(a * 3.5) * 0.14; lTp[i * 3 + 2] = Math.sin(a) * r;
@@ -143,8 +144,8 @@ export function createTree({ pxScale }) {
     'varying vec3 vC; varying float vTw; void main(){ vec2 u=gl_PointCoord-.5; float d2=dot(u,u)*4.; if(d2>1.)discard; float i=(exp(-d2*7.5)*1.45+pow(max(0.,1.-d2),1.5)*.6)*(.45+.75*vTw); gl_FragColor=vec4(vC*i,i); }',
   );
 
-  // 4. Dual comet spiral ribbons (2,400 additive points)
-  const sN = 2400, sTp = new Float32Array(sN * 3), sSp = new Float32Array(sN * 3), sMeta = new Float32Array(sN * 3);
+  // 4. Dual comet spiral ribbons (additive points)
+  const sN = isMobile ? 1500 : 2400, sTp = new Float32Array(sN * 3), sSp = new Float32Array(sN * 3), sMeta = new Float32Array(sN * 3);
   for (let i = 0; i < sN; i++) {
     const p = i / sN, strand = i & 1, t = p * 0.96, a = p * Math.PI * 10.5 + strand * Math.PI + (rand() - 0.5) * 0.18, r = envelope(t) * 1.05 + (rand() - 0.5) * 0.25;
     sTp[i * 3] = Math.cos(a) * r; sTp[i * 3 + 1] = THREE.MathUtils.lerp(TREE.bottom + 0.15, TREE.top - 0.15, t) + (rand() - 0.5) * 0.14; sTp[i * 3 + 2] = Math.sin(a) * r;

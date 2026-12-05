@@ -94,10 +94,12 @@ export class GestureSmoother {
 }
 
 export class GestureController {
-  constructor({ video, previewCanvas, onStatus, onGesture, onCandidate, onHand, onSwipe }) {
+  constructor({ video, previewCanvas, isMobile = false, onStatus, onGesture, onCandidate, onHand, onSwipe }) {
     this.video = video;
     this.previewCanvas = previewCanvas || null;
     this.previewCtx = previewCanvas ? previewCanvas.getContext('2d') : null;
+    this.isMobile = Boolean(isMobile);
+    this.inferInterval = this.isMobile ? 75 : 48;
     this.showPreview = false;
     this.onStatus = onStatus; this.onGesture = onGesture; this.onCandidate = onCandidate; this.onHand = onHand; this.onSwipe = onSwipe || null;
     this.smoother = new GestureSmoother();
@@ -110,6 +112,10 @@ export class GestureController {
 
   async start() {
     if (this.running) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.onStatus('error', this.isMobile ? '触控模式（需 HTTPS 开启摄像头）' : '当前环境不支持摄像头（可用鼠标与键盘操作）');
+      return;
+    }
     const sid = ++this.sessionId;
     try {
       this.onStatus('loading', '正在加载本地手势模型…');
@@ -127,7 +133,10 @@ export class GestureController {
       if (sid !== this.sessionId) return;
 
       this.onStatus('loading', '正在请求摄像头权限…');
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+      const videoCfg = this.isMobile
+        ? { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' }
+        : { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' };
+      const stream = await navigator.mediaDevices.getUserMedia({ video: videoCfg, audio: false });
       if (sid !== this.sessionId) { stream.getTracks().forEach((t) => t.stop()); return; }
 
       this.stream = stream;
@@ -146,11 +155,12 @@ export class GestureController {
       loop();
     } catch (e) {
       if (sid !== this.sessionId) return;
+      const hint = this.isMobile ? '可用触控操作' : '可用鼠标与键盘操作';
       const msg = e?.name === 'NotAllowedError' || e?.name === 'SecurityError'
-        ? '摄像头未授权（可用鼠标与键盘操作）'
+        ? `摄像头未授权（${hint}）`
         : e?.name === 'NotFoundError' || e?.name === 'DevicesNotFoundError'
-          ? '未检测到摄像头（可用鼠标与键盘操作）'
-          : '手势启动失败（可用鼠标与键盘操作）';
+          ? `未检测到摄像头（${hint}）`
+          : `手势启动失败（${hint}）`;
       this.onStatus('error', msg);
     }
   }
@@ -171,14 +181,19 @@ export class GestureController {
     if (!this.showPreview || !this.previewCtx || !this.previewCanvas) return;
     const { width: w, height: h } = this.previewCanvas;
     const ctx = this.previewCtx;
+    const vw = this.video.videoWidth || w;
+    const vh = this.video.videoHeight || h;
+    const scale = Math.max(w / vw, h / vh);
+    const dw = vw * scale, dh = vh * scale;
+    const ox = (w - dw) * 0.5, oy = (h - dh) * 0.5;
     ctx.save(); ctx.clearRect(0, 0, w, h); ctx.translate(w, 0); ctx.scale(-1, 1);
-    ctx.drawImage(this.video, 0, 0, w, h);
+    ctx.drawImage(this.video, ox, oy, dw, dh);
     if (lm) {
       ctx.strokeStyle = 'rgba(242,200,107,.85)'; ctx.lineWidth = 2;
-      for (const [a, b] of CONNS) { ctx.beginPath(); ctx.moveTo(lm[a].x * w, lm[a].y * h); ctx.lineTo(lm[b].x * w, lm[b].y * h); ctx.stroke(); }
+      for (const [a, b] of CONNS) { ctx.beginPath(); ctx.moveTo(ox + lm[a].x * dw, oy + lm[a].y * dh); ctx.lineTo(ox + lm[b].x * dw, oy + lm[b].y * dh); ctx.stroke(); }
       for (let i = 0; i < lm.length; i++) {
         ctx.fillStyle = i === 4 || i === 8 ? '#ffdf88' : '#fff';
-        ctx.beginPath(); ctx.arc(lm[i].x * w, lm[i].y * h, i === 4 || i === 8 ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ox + lm[i].x * dw, oy + lm[i].y * dh, i === 4 || i === 8 ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
@@ -194,7 +209,7 @@ export class GestureController {
   process() {
     if (!this.recognizer || this.video.readyState < 2 || !this.video.videoWidth || document.hidden) return;
     let ts = performance.now();
-    if (ts - this.lastInferTs < 48) return; // Throttle MediaPipe inference to ~20 Hz
+    if (ts - this.lastInferTs < this.inferInterval) return; // Throttle MediaPipe inference (20 Hz desktop / ~13 Hz mobile)
     if (ts <= this.lastTs) ts = this.lastTs + 1;
     this.lastTs = this.lastInferTs = ts;
 

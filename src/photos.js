@@ -233,6 +233,9 @@ export function createPhotoCloud({ treeGroup, camera }) {
       treeGroup.getWorldQuaternion(invTreeQuat).invert();
       camera.getWorldDirection(camDir);
       localFocusTarget.copy(desiredWorld.copy(camera.position).addScaledVector(camDir, 6.0)).applyMatrix4(invTreeMat);
+      const visH = 2 * 6.0 * Math.tan(THREE.MathUtils.degToRad(camera.fov) * 0.5);
+      const visW = visH * camera.aspect;
+      const focusScale = Math.min(1.55, (visW * 0.82) / 1.56, (visH * 0.64) / 1.88);
 
       const kPos = 1 - Math.exp(-dt * 4.5);
       const kRot = 1 - Math.exp(-dt * 5.2);
@@ -242,7 +245,7 @@ export function createPhotoCloud({ treeGroup, camera }) {
         if (mode === 'FOCUS' && i === focusedIndex) {
           it.mesh.position.lerp(localFocusTarget, kPos);
           it.mesh.quaternion.slerp(targetQuat.copy(invTreeQuat).multiply(camera.quaternion), kRot);
-          it.mesh.scale.lerp(targetScaleVec.setScalar(1.55), kPos);
+          it.mesh.scale.lerp(targetScaleVec.setScalar(focusScale), kPos);
           continue;
         }
         const e = morphCPU(tmpPos, it.tp, it.sp, it.seed, form, time);
