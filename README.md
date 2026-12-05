@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![Three.js](https://img.shields.io/badge/Three.js-0.174-black) ![MediaPipe](https://img.shields.io/badge/MediaPipe-Local%20WASM-10a37f) ![Vite](https://img.shields.io/badge/Vite-6.x-646cff)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-f0c975)](https://lntomf.github.io/magical-christmas-tree/) ![Three.js](https://img.shields.io/badge/Three.js-0.174-black) ![MediaPipe](https://img.shields.io/badge/MediaPipe-Local%20WASM-10a37f) ![Vite](https://img.shields.io/badge/Vite-6.x-646cff)
 
 </div>
 
@@ -108,6 +108,12 @@
 - 鼠标左键拖拽：自由旋转视角
 
 ## 快速开始
+
+### 🌐 在线体验（推荐手机端直接打开）
+
+👉 **https://lntomf.github.io/magical-christmas-tree/**
+
+> 手机浏览器调用摄像头需要 **HTTPS 安全环境**，请直接访问上方在线链接（建议使用系统 **Safari** 或 **Chrome** 打开；若从微信/抖音内打开，请点右上角 `…` 选择“在默认浏览器中打开”）。
 
 ### 🤖 AI 一键启动快捷指令（复制发给 AI 即可）
 
