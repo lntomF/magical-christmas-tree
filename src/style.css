@@ -62,6 +62,9 @@ body.drawer-open .top-bar { opacity: 0; pointer-events: none; }
 .chip.ok i { background: #4ce396; box-shadow: 0 0 10px #4ce396; }
 .chip.error i { background: #f08a6c; box-shadow: 0 0 8px #f08a6c; }
 .chip .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+.chip[hidden], .cloud-toggle[hidden] { display: none; }
+.shuffle-chip { border-color: rgba(76, 227, 150, 0.42); color: #d8ffea; }
+.cloud-toggle { margin-top: 8px; }
 
 .quick-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 440px; margin-top: 2px; }
 .icon-btn {
@@ -224,6 +227,8 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 
   .cam-preview-card { right: 12px; bottom: calc(env(safe-area-inset-bottom) + 82px); padding: 4px; border-radius: 10px; }
   body.mode-focus .cam-preview-card { bottom: calc(env(safe-area-inset-bottom) + 136px); }
+  .shuffle-chip { position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 82px); padding: 6px 11px; font-size: 11px; z-index: 12; }
+  body.mode-focus .shuffle-chip { display: none; }
   .cam-preview-card canvas { width: 108px; height: 81px; }
   .cam-preview-head span { max-width: 82px; font-size: 10px; }
 

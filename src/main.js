@@ -10,7 +10,7 @@ import { createTree } from './tree.js';
 import { createPhotoCloud } from './photos.js';
 import { createMusicController } from './music.js';
 import { GestureController, GESTURES } from './gesture.js';
-import { isCloudEnabled, fetchCloudPhotos, uploadCloudPhoto, getRemainingUploads } from './cloud.js';
+import { isCloudEnabled, fetchCloudPhotos, uploadCloudPhoto, getRemainingUploads, buildFairDeck, shuffleArray, CLOUD_POOL_LIMIT } from './cloud.js';
 
 const params = new URLSearchParams(location.search);
 const isMobile = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) <= 768;
@@ -435,43 +435,70 @@ function renderThumbs() {
 }
 renderThumbs();
 
-const cloudState = { total: 0, offset: 0, uploading: false };
+const cloudState = { deck: [], total: 0, page: 0, pageCount: 1, uploading: false, autoRotate: true, rotateElapsed: 0, seq: 0 };
 
 function syncCloudHint() {
   if (!isCloudEnabled) return;
   const left = getRemainingUploads();
   $('cloud-hint').textContent = left > 0
-    ? `今日还可上传 ${left} 张照片（自动压缩上传，审核通过后展示在共享圣诞树）`
+    ? `今日还可上传 ${left} 张照片（自动 512px 省流压缩，审核通过后加入共享轮播）`
     : '今日上传次数已达上限，明天再来挂新照片吧';
 }
 
-async function loadCloudBatch(offset = 0, { focusUrl = null, silent = false } = {}) {
+function updateCloudButtons() {
+  const { total, page, pageCount } = cloudState;
+  $('cloud-badge').textContent = pageCount > 1
+    ? `共享 · ${total} 张 (${page + 1}/${pageCount})`
+    : total > 0 ? `共享 · ${total} 张` : '共享已启用';
+  $('btn-shuffle-photos').textContent = pageCount > 1 ? '换一批' : '刷新';
+  $('btn-hud-shuffle').hidden = pageCount <= 1;
+}
+
+async function renderCloudPage(pageIdx, { focusUrl = null, toastMode = 'none' } = {}) {
+  const seq = ++cloudState.seq;
+  const n = cloudState.deck.length;
+  cloudState.pageCount = Math.max(1, Math.ceil(n / 24));
+  let nextPage = ((pageIdx % cloudState.pageCount) + cloudState.pageCount) % cloudState.pageCount;
+  if (nextPage === 0 && n > 24 && (toastMode === 'auto' || toastMode === 'manual')) {
+    cloudState.deck = shuffleArray(cloudState.deck);
+  }
+  cloudState.page = nextPage;
+  updateCloudButtons();
+
+  const batch = cloudState.deck.slice(nextPage * 24, (nextPage + 1) * 24);
+  if (batch.length > 0) {
+    await photos.setRemotePhotos(batch.map((x) => ({ url: x.image_url, caption: x.caption, author: x.author })));
+    if (seq !== cloudState.seq) return;
+    renderThumbs();
+    updateFocusBar();
+  }
+
+  if (focusUrl) {
+    const idx = batch.findIndex((x) => x.image_url === focusUrl);
+    if (idx >= 0) {
+      setMode('FOCUS', idx);
+      if (window.innerWidth <= 768) toggleDrawer(false);
+      showToast('🎉 你的照片已挂上共享圣诞树！');
+    } else {
+      showToast('已提交！管理员审核通过后将挂上圣诞树');
+    }
+  } else if (toastMode === 'manual' && batch.length > 0) {
+    showToast(`已切换第 ${nextPage + 1}/${cloudState.pageCount} 批共享照片`);
+  } else if (toastMode === 'auto' && batch.length > 0) {
+    showToast(`✨ 已为你轮换第 ${nextPage + 1}/${cloudState.pageCount} 批赛博回忆`);
+  } else if (toastMode === 'refresh' && batch.length > 0) {
+    showToast(`已刷新 ${batch.length} 张共享照片`);
+  }
+}
+
+async function loadCloudPool({ focusUrl = null, silent = false } = {}) {
   if (!isCloudEnabled) return;
   try {
-    const { items, total } = await fetchCloudPhotos({ limit: 24, offset });
-    cloudState.total = total;
-    cloudState.offset = offset;
-    $('cloud-badge').textContent = total > 0 ? `共享 · ${total} 张` : '共享已启用';
-    $('btn-shuffle-photos').textContent = total > 24 ? '换一批' : '刷新';
-
-    if (items.length > 0) {
-      await photos.setRemotePhotos(items.map((x) => ({ url: x.image_url, caption: x.caption, author: x.author })));
-      renderThumbs();
-      updateFocusBar();
-    }
-
-    if (focusUrl) {
-      const idx = items.findIndex((x) => x.image_url === focusUrl);
-      if (idx >= 0) {
-        setMode('FOCUS', idx);
-        if (window.innerWidth <= 768) toggleDrawer(false);
-        showToast('🎉 你的照片已挂上共享圣诞树！');
-      } else {
-        showToast('已提交！管理员审核通过后将挂上圣诞树');
-      }
-    } else if (!silent && items.length > 0) {
-      showToast(total > 24 ? `已切换展示第 ${offset + 1}-${offset + items.length} 张共享照片` : `已刷新 ${items.length} 张共享照片`);
-    }
+    const { items, total } = await fetchCloudPhotos({ limit: CLOUD_POOL_LIMIT, offset: 0 });
+    cloudState.total = Math.max(total, items.length);
+    cloudState.rotateElapsed = 0;
+    cloudState.deck = focusUrl ? items : buildFairDeck(items, 6);
+    await renderCloudPage(0, { focusUrl, toastMode: silent ? 'none' : 'refresh' });
   } catch {
     if (!silent) showToast('共享照片加载失败，已保留当前卡片');
   }
@@ -481,16 +508,26 @@ if (isCloudEnabled) {
   $('cloud-badge').hidden = false;
   $('cloud-fields').hidden = false;
   $('cloud-hint').hidden = false;
+  $('cloud-autorotate-row').hidden = false;
   $('btn-shuffle-photos').hidden = false;
   $('btn-reset-photos').hidden = true;
   $('photo-input').removeAttribute('multiple');
   $('photo-upload-text').textContent = '+ 上传 1 张照片到共享圣诞树';
   syncCloudHint();
-  $('btn-shuffle-photos').addEventListener('click', () => {
-    const next = cloudState.total > 24 ? (cloudState.offset + 24 >= cloudState.total ? 0 : cloudState.offset + 24) : 0;
-    loadCloudBatch(next);
+
+  const handleShuffle = () => {
+    cloudState.rotateElapsed = 0;
+    if (cloudState.pageCount > 1) renderCloudPage(cloudState.page + 1, { toastMode: 'manual' });
+    else loadCloudPool({ silent: false });
+  };
+  $('btn-shuffle-photos').addEventListener('click', handleShuffle);
+  $('btn-hud-shuffle').addEventListener('click', handleShuffle);
+  $('toggle-auto-rotate').addEventListener('change', (e) => {
+    cloudState.autoRotate = e.target.checked;
+    cloudState.rotateElapsed = 0;
   });
-  loadCloudBatch(0, { silent: true });
+
+  loadCloudPool({ silent: true });
 }
 
 on('photo-input', 'change', async (e) => {
@@ -508,7 +545,7 @@ on('photo-input', 'change', async (e) => {
       });
       $('input-photo-caption').value = '';
       syncCloudHint();
-      await loadCloudBatch(0, { focusUrl: res.image_url });
+      await loadCloudPool({ focusUrl: res.image_url });
     } catch (err) {
       showToast(err?.message || '上传失败，请稍后重试');
     } finally {
@@ -585,6 +622,12 @@ function frame() {
 
   tree.update(dt, time);
   photos.update(dt, time, tree.form, mode);
+  if (isCloudEnabled && cloudState.autoRotate && cloudState.pageCount > 1 && mode !== 'FOCUS' && !cloudState.uploading) {
+    if ((cloudState.rotateElapsed += dt) >= 60) {
+      cloudState.rotateElapsed = 0;
+      renderCloudPage(cloudState.page + 1, { toastMode: 'auto' });
+    }
+  }
   snow.update(dt, time);
   if (show.on && (show.next -= dt) <= 0) { fireworks.launch(Math.random() < 0.35 ? 2 : 1); show.next = 1.6 + Math.random() * 2.8; }
   fireworks.update(dt, time);

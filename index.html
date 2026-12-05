@@ -27,6 +27,7 @@
         <div class="status-row">
           <button id="cam-status" class="chip loading" type="button" title="点击重试或开关摄像头"><i></i><b>正在初始化手势…</b></button>
           <button id="theme-chip" class="chip theme" type="button" title="切换配色 (按键 1)"><span class="swatch"></span><b>经典红金</b></button>
+          <button id="btn-hud-shuffle" class="chip shuffle-chip" type="button" title="切换下一批共享照片" hidden>🔄 <b>换一批</b></button>
         </div>
         <div class="quick-actions">
           <button id="btn-form" class="icon-btn active" type="button" title="聚散切换 (Space)">🎄 <span>树形</span></button>
@@ -93,6 +94,7 @@
           </div>
           <label class="upload-btn" id="photo-upload-label"><input id="photo-input" type="file" accept="image/*" multiple hidden /><span id="photo-upload-text">+ 上传照片（支持多选，最多 24 张）</span></label>
           <p id="cloud-hint" class="cloud-hint" hidden></p>
+          <label id="cloud-autorotate-row" class="toggle-row cloud-toggle" hidden><input id="toggle-auto-rotate" type="checkbox" checked /><span>超过 24 张时每 60 秒自动轮换</span></label>
           <div id="photo-thumbs" class="photo-thumbs"></div>
         </section>
         <section class="drawer-section">
