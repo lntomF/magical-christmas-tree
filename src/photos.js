@@ -210,6 +210,41 @@ export function createPhotoCloud({ treeGroup, camera }) {
       if (wasFocused) focusedIndex = 0;
       return this.getItems();
     },
+    async setRemotePhotos(entries) {
+      const list = Array.from(entries || []).slice(0, MAX_PHOTOS);
+      if (!list.length) return { loaded: 0, items: this.getItems() };
+
+      const decoded = await Promise.allSettled(
+        list.map((entry) => new Promise((resolve, reject) => {
+          const im = new Image();
+          im.crossOrigin = 'anonymous';
+          im.onload = () => {
+            if (im.naturalWidth > 0 && im.naturalHeight > 0) {
+              const cap = (entry.caption || '').trim();
+              const auth = (entry.author || '').trim();
+              const label = cap && auth ? `${cap} · ${auth}` : (cap || auth || 'Holiday Memory');
+              resolve({ img: im, caption: label });
+            } else reject(new Error('Invalid remote image dimensions'));
+          };
+          im.onerror = () => reject(new Error('Remote image load failed'));
+          im.src = entry.url;
+        })),
+      );
+
+      const valid = decoded.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+      if (!valid.length) return { loaded: 0, items: this.getItems() };
+
+      const wasFocused = focusedIndex >= 0;
+      clearAll();
+      hasUserPhotos = true;
+      for (const { img, caption } of valid) {
+        const { tex, thumb } = makePolaroidTexture(img, caption);
+        addEntry(tex, thumb, caption);
+      }
+      layoutSlots();
+      if (wasFocused) focusedIndex = Math.min(items.length - 1, Math.max(0, focusedIndex));
+      return { loaded: valid.length, items: this.getItems() };
+    },
     focusIndex(idx) { return items.length ? (focusedIndex = ((idx % items.length) + items.length) % items.length) : -1; },
     focusNext() { return items.length ? (focusedIndex = (focusedIndex + 1) % items.length) : -1; },
     focusPrev() { return items.length ? (focusedIndex = focusedIndex <= 0 ? items.length - 1 : focusedIndex - 1) : -1; },

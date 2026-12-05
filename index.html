@@ -80,8 +80,19 @@
           <label class="field"><span>副标题</span><input id="input-sub" type="text" maxlength="48" value="愿冬夜星光与温暖记忆常伴左右" /></label>
         </section>
         <section class="drawer-section">
-          <div class="section-row"><h3>记忆照片云</h3><button id="btn-reset-photos" class="mini-link" type="button">恢复默认</button></div>
-          <label class="upload-btn"><input id="photo-input" type="file" accept="image/*" multiple hidden /><span>+ 上传照片（支持多选，最多 24 张）</span></label>
+          <div class="section-row">
+            <h3>记忆照片云 <span id="cloud-badge" class="cloud-badge" hidden>共享</span></h3>
+            <div class="section-actions">
+              <button id="btn-shuffle-photos" class="mini-link" type="button" hidden>换一批</button>
+              <button id="btn-reset-photos" class="mini-link" type="button">恢复默认</button>
+            </div>
+          </div>
+          <div id="cloud-fields" class="cloud-fields" hidden>
+            <input id="input-photo-caption" type="text" maxlength="24" placeholder="写一句圣诞祝福（可选）" />
+            <input id="input-photo-author" type="text" maxlength="14" placeholder="你的署名/昵称（可选）" />
+          </div>
+          <label class="upload-btn" id="photo-upload-label"><input id="photo-input" type="file" accept="image/*" multiple hidden /><span id="photo-upload-text">+ 上传照片（支持多选，最多 24 张）</span></label>
+          <p id="cloud-hint" class="cloud-hint" hidden></p>
           <div id="photo-thumbs" class="photo-thumbs"></div>
         </section>
         <section class="drawer-section">

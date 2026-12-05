@@ -10,6 +10,7 @@ import { createTree } from './tree.js';
 import { createPhotoCloud } from './photos.js';
 import { createMusicController } from './music.js';
 import { GestureController, GESTURES } from './gesture.js';
+import { isCloudEnabled, fetchCloudPhotos, uploadCloudPhoto, getRemainingUploads } from './cloud.js';
 
 const params = new URLSearchParams(location.search);
 const isMobile = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) <= 768;
@@ -434,7 +435,90 @@ function renderThumbs() {
 }
 renderThumbs();
 
+const cloudState = { total: 0, offset: 0, uploading: false };
+
+function syncCloudHint() {
+  if (!isCloudEnabled) return;
+  const left = getRemainingUploads();
+  $('cloud-hint').textContent = left > 0
+    ? `今日还可上传 ${left} 张共享照片（自动压缩至 512 KB 内，所有访客可见）`
+    : '今日上传次数已达上限，明天再来挂新照片吧';
+}
+
+async function loadCloudBatch(offset = 0, { focusUrl = null, silent = false } = {}) {
+  if (!isCloudEnabled) return;
+  try {
+    const { items, total } = await fetchCloudPhotos({ limit: 24, offset });
+    cloudState.total = total;
+    cloudState.offset = offset;
+    $('cloud-badge').textContent = total > 0 ? `共享 · ${total} 张` : '共享已启用';
+    $('btn-shuffle-photos').textContent = total > 24 ? '换一批' : '刷新';
+
+    if (items.length > 0) {
+      await photos.setRemotePhotos(items.map((x) => ({ url: x.image_url, caption: x.caption, author: x.author })));
+      renderThumbs();
+      updateFocusBar();
+    }
+
+    if (focusUrl) {
+      const idx = items.findIndex((x) => x.image_url === focusUrl);
+      if (idx >= 0) {
+        setMode('FOCUS', idx);
+        if (window.innerWidth <= 768) toggleDrawer(false);
+        showToast('🎉 你的照片已挂上共享圣诞树！');
+      } else {
+        showToast('已提交！管理员审核通过后将挂上圣诞树');
+      }
+    } else if (!silent && items.length > 0) {
+      showToast(total > 24 ? `已切换展示第 ${offset + 1}-${offset + items.length} 张共享照片` : `已刷新 ${items.length} 张共享照片`);
+    }
+  } catch {
+    if (!silent) showToast('共享照片加载失败，已保留当前卡片');
+  }
+}
+
+if (isCloudEnabled) {
+  $('cloud-badge').hidden = false;
+  $('cloud-fields').hidden = false;
+  $('cloud-hint').hidden = false;
+  $('btn-shuffle-photos').hidden = false;
+  $('btn-reset-photos').hidden = true;
+  $('photo-input').removeAttribute('multiple');
+  $('photo-upload-text').textContent = '+ 上传 1 张照片到共享圣诞树';
+  syncCloudHint();
+  $('btn-shuffle-photos').addEventListener('click', () => {
+    const next = cloudState.total > 24 ? (cloudState.offset + 24 >= cloudState.total ? 0 : cloudState.offset + 24) : 0;
+    loadCloudBatch(next);
+  });
+  loadCloudBatch(0, { silent: true });
+}
+
 on('photo-input', 'change', async (e) => {
+  if (isCloudEnabled) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || cloudState.uploading) return;
+    cloudState.uploading = true;
+    $('photo-upload-label').classList.add('busy');
+    $('photo-upload-text').textContent = '正在压缩并上传…';
+    try {
+      const res = await uploadCloudPhoto(file, {
+        caption: $('input-photo-caption').value,
+        author: $('input-photo-author').value,
+      });
+      $('input-photo-caption').value = '';
+      syncCloudHint();
+      await loadCloudBatch(0, { focusUrl: res.image_url });
+    } catch (err) {
+      showToast(err?.message || '上传失败，请稍后重试');
+    } finally {
+      cloudState.uploading = false;
+      $('photo-upload-label').classList.remove('busy');
+      $('photo-upload-text').textContent = '+ 上传 1 张照片到共享圣诞树';
+    }
+    return;
+  }
+
   const res = await photos.addFiles(e.target.files);
   e.target.value = '';
   if (!res.added) { showToast('未识别到有效图片'); return; }
